@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: neohoedal
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+    disk:
+      name: neohoedal-data
+      mountPath: /var/data
+      sizeGB: 1
