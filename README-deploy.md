@@ -11,6 +11,8 @@
 | `requirements.txt` | 외부 호스팅에 설치할 파이썬 패키지 (Flask, gunicorn) |
 | `Procfile` | Railway 등에서 쓰는 시작 명령 (`gunicorn app:app`) |
 | `render.yaml` | Render Blueprint 예시 (콘솔에서 직접 설정해도 됨) |
+| `public_jobs_seed.json` | 공공데이터포털 · 재정경제부 공공기관 채용정보에서 받은 채용 중 공고 시드(50건, **비밀값 없음**). API 키가 없는 환경(픽클 미니앱 등)에서도 이 파일로 공공기관 공고를 바로 보여 줌 |
+| `sync_public_jobs.py` | 공공데이터포털 API에서 `ongoingYn=Y` 공고를 받아 `public_jobs_seed.json`을 갱신하는 스크립트. 환경변수 `DATA_GO_KR_API_KEY`가 있을 때만 동작 |
 | 데이터 | `DATA_DIR`(기본값: 현재 폴더) 아래의 `reviews.db` SQLite 파일 |
 
 익명 게시판 사용자 식별은 Pickle 밖(외부 웹)에서는 `X-User` 헤더가 없으므로 `IP + User-Agent` 해시로 대신합니다. 도배 쿨타임·중복 차단은 이 해시 기준으로 동작합니다.
@@ -28,6 +30,9 @@ python app.py                 # http://localhost:5000
 - `GET /` → 화면
 - `GET /healthz` → `{"ok": true}`
 - `GET /api/load`, `GET /api/reviews`, `POST /api/reviews`, `GET /api/comments`, `POST /api/comment` 등
+- `GET /api/jobs`(필터: `q`, `industry`, `sido`, `sigungu`, `employment_type`, `status`, `source`=`public_data`|`user`, `company`), `POST /api/jobs`, `POST /api/jobs/<id>/report` — 채용 공고와 회사 후기 통계(`review_count`, `avg_rating`, `suggestion_count`)를 함께 반환. `job_stats`에는 `public_jobs`/`user_jobs`도 포함
+- 공공기관 채용공고는 `source="public_data"`, `src_name="공공데이터포털 · 재정경제부 공공기관 채용정보"`, `src_url`(원문 공고), `deadline`(YYYY-MM-DD), `region_text` 필드를 가집니다. 공고 시드는 `python3 sync_public_jobs.py`로 갱신
+- `GET /robots.txt`, `GET /sitemap.xml` — 검색 노출용 (사이트 주소는 `SITE_URL` 환경변수 또는 요청 주소 기준)
 
 ## 3. 환경변수
 
@@ -35,6 +40,7 @@ python app.py                 # http://localhost:5000
 | --- | --- | --- |
 | `PORT` | 서버 포트 (호스팅 업체가 자동 지정) | `5000` |
 | `DATA_DIR` | `reviews.db`를 저장할 폴더. **영구 디스크 마운트 경로**로 지정 | 현재 폴더 `.` |
+| `DATA_GO_KR_API_KEY` | (선택) 공공데이터포털 인증키. 설정하면 서버가 6시간마다 `재정경제부_공공기관 채용정보`에서 채용 중 공고를 자동 갱신. 없으면 저장소의 `public_jobs_seed.json`을 사용. **저장소·코드에 절대 적지 말 것** | 없음 |
 
 ## 4. 호스팅 선택지 비교 (2026-12-19 공개 요금 기준, 환율 1달러 ≈ 1,450원 가정)
 
@@ -76,6 +82,7 @@ python app.py                 # http://localhost:5000
    - Instance Type: **Starter ($7/월)**
 3. **Disks → Add Disk**: Name `neohoedal-data`, Mount Path `/var/data`, Size 1GB ($0.25/월)
 4. **Environment → Add Environment Variable**: `DATA_DIR` = `/var/data`
+   - (선택) 공공기관 채용공고 자동 갱신을 켜려면 `DATA_GO_KR_API_KEY` = 공공데이터포털 인증키(디코딩 키)도 추가합니다. 없어도 `public_jobs_seed.json`의 공고 50건이 그대로 보입니다.
    - 또는 저장소에 있는 `render.yaml`(Blueprint)을 쓰면 위 2~4가 자동 설정됩니다. 콘솔에서 직접 해도 동일합니다.
 5. 배포 후 `https://<서비스>.onrender.com/healthz` 가 `{"ok": true}` 인지, `https://<서비스>.onrender.com/` 화면이 뜨는지 확인
 6. **Settings → Custom Domains → Add Custom Domain** → 산 도메인 입력 → 안내되는 DNS 레코드 등록
@@ -105,3 +112,4 @@ fly certs add neohoedal.com
 ## 8. 이번에 하지 않은 것
 
 - 유료 결제, 호스팅 계정 가입, 도메인 구매, 외부 서비스 약관 동의 — 모두 하지 않았습니다. 영태님이 위 선택지에서 고르시면 그대로 진행할 수 있도록 파일만 준비해 두었습니다.
+- 공공데이터포털 API 키는 저장소·코드·시드 파일 어디에도 넣지 않았습니다. `DATA_GO_KR_API_KEY` 환경변수로만 읽습니다.

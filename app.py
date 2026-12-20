@@ -1,24 +1,115 @@
 import hashlib
+import importlib.util
+import json
 import math
 import os
 import re
 import sqlite3
 import time
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone, timedelta
-from flask import Flask, jsonify, request, send_from_directory
+from urllib.parse import quote, urlparse
+from xml.sax.saxutils import escape as xml_escape
+
+from flask import Flask, Response, jsonify, request, send_from_directory
 
 app = Flask(__name__)
+# UTF-8 JSON keeps the 50 public postings' payload well under the 192 KB answer limit.
+try:
+    app.json.ensure_ascii = False
+except Exception:
+    pass
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(os.environ.get("DATA_DIR", "."), "reviews.db")
 KST = timezone(timedelta(hours=9))
 
 REVIEW_COOLDOWN_SEC = 20
+JOB_COOLDOWN_SEC = 20
 COMMENT_COOLDOWN_SEC = 5
 DUPLICATE_WINDOW_SEC = 60 * 60 * 24  # 24 hours
 
 POST_TYPES = ("취업·직장 후기", "내부·관리자 건의", "원청·본청 개선")
 COMMENT_ROLES = ("익명 현직자", "익명 퇴사자", "익명 취준생", "익명 협력사", "익명 기타")
+CATEGORIES = ("생산·물류", "사무·IT", "서비스·영업", "공기업·기타")
+EMPLOYMENT_TYPES = ("정규직", "계약직", "교대·야간", "아르바이트", "인턴")
+JOB_STATUSES = ("채용 중", "마감")
+SUGGESTION_POST_TYPES = ("내부·관리자 건의", "원청·본청 개선")
+SITE_FALLBACK_URL = "https://neohoedal.onrender.com"
+
+# Public-sector job postings: 공공데이터포털 재정경제부_공공기관 채용정보 조회서비스.
+# The API key is never stored here: live sync reads DATA_GO_KR_API_KEY from the
+# environment, and the bundled seed JSON (no secrets) fills the board otherwise.
+PUBLIC_SOURCE = "public_data"
+PUBLIC_SOURCE_LABEL = "공공데이터포털 · 재정경제부 공공기관 채용정보"
+PUBLIC_API_URL = "https://apis.data.go.kr/1051000/recruitment/list"
+PUBLIC_SEED_PATH = os.path.join(BASE_DIR, "public_jobs_seed.json")
+PUBLIC_SYNC_TTL_SEC = 6 * 60 * 60
+# /api/load (window.initialData) must stay under 64 KB, so the seed carries 30
+# active postings with short previews; full text is on each original posting link.
+PUBLIC_JOB_LIMIT = 30
+PUBLIC_REGION_ALIASES = {"전남광주": "전남"}
+
+# (company, industry, sido, sigungu, title, employment_type, salary_info,
+#  work_conditions, description, apply_info, status, helpful, reports,
+#  created_at, author_hash, created_ts)
+SEED_JOBS = [
+    (
+        "대한정밀공업",
+        "생산·물류",
+        "경남",
+        "창원시",
+        "CNC 가공·설비 정비원 모집 (신입~경력)",
+        "정규직",
+        "월 350~450만원 (상여금 별도, 경력에 따라 협의) (예시)",
+        "주간·야간 2교대 · 주 5일 · 기숙사 제공 · 통근버스 운행 (예시)",
+        "창원 공장에서 CNC 선반·머시닝센터 가공과 설비 일상 정비를 담당할 분을 찾습니다. 신입은 3개월 현장 교육 후 배치되며, 자격증이 있으면 우대합니다. 원청 납품 일정에 따라 잔업이 있는 주도 있습니다. (예시)",
+        "https://example.com/daehan-precision/jobs",
+        "채용 중",
+        0,
+        0,
+        "2026-12-17 09:10",
+        "job_seed_1",
+        0,
+    ),
+    (
+        "넥스트웨이브랩",
+        "사무·IT",
+        "서울",
+        "강남구",
+        "프론트엔드 개발자 (경력 3년 이상)",
+        "정규직",
+        "연봉 5,500~7,500만원 (경력·역량에 따라 협의) (예시)",
+        "자율 출퇴근 · 주 5일 · 재택 2일 가능 · 점심 식대 15,000원 별도 지원 (예시)",
+        "웹 서비스 화면을 함께 만들 프론트엔드 개발자를 모십니다. HTML·CSS·JavaScript 기본기가 탄탄하고 React 기반 협업 경험이 있으면 좋습니다. 코드 리뷰와 짧은 주간 회의 중심으로 일합니다. (예시)",
+        "https://example.com/nextwavelab/careers",
+        "채용 중",
+        0,
+        0,
+        "2026-12-18 14:00",
+        "job_seed_2",
+        0,
+    ),
+    (
+        "한빛물류센터",
+        "생산·물류",
+        "부산",
+        "기장군",
+        "야간 물류 상하차·분류 담당자 모집",
+        "교대·야간",
+        "시급 12,500원 + 야간수당 별도 (월 310~340만원 수준) (예시)",
+        "주 5일 야간조 22:00~07:00 · 통근버스 운행 · 4대보험·주휴수당 지급 · 휴게시간 1시간 포함 (예시)",
+        "기장 물류센터에서 야간 시간대 상하차와 분류 업무를 함께할 분을 찾습니다. 초보자도 현장 교육 후 바로 투입되며, 무거운 화물은 지게차·컨베이어 장비를 함께 사용합니다. 체력에 자신 있고 꾸준히 출근 가능한 분이면 경력은 크게 중요하지 않습니다. (예시)",
+        "https://example.com/hanbit-logistics/apply",
+        "채용 중",
+        0,
+        0,
+        "2026-12-19 08:30",
+        "job_seed_3",
+        0,
+    ),
+]
 
 SEED_REVIEWS = [
     (
@@ -146,8 +237,12 @@ def _has_real_name_pattern(text):
     return False
 
 
-def moderation_errors(texts):
-    """Return a list of user-facing messages for blocked expressions."""
+def moderation_errors(texts, allow_email=False):
+    """Return a list of user-facing messages for blocked expressions.
+
+    allow_email is used only for a job posting's official application channel,
+    where a recruitment email (or URL) is meant to be published.
+    """
     issues = []
     rrn = phone = email = profane = name = False
 
@@ -158,7 +253,7 @@ def moderation_errors(texts):
             rrn = True
         if PHONE_RE.search(t):
             phone = True
-        if EMAIL_RE.search(t):
+        if not allow_email and EMAIL_RE.search(t):
             email = True
         if not profane:
             compact = _PUNCT_RE.sub("", t.lower())
@@ -180,6 +275,26 @@ def moderation_errors(texts):
     return issues
 
 
+def validate_apply_info(value):
+    """Official job application link or recruitment email (kept as written)."""
+    v = (value or "").strip()
+    if not v:
+        return ""
+    tokens = [t for t in re.split(r"[\s,]+", v) if t]
+    if not tokens:
+        return ""
+    for tok in tokens:
+        if EMAIL_RE.fullmatch(tok):
+            continue
+        if re.match(r"^https?://", tok, re.I):
+            parsed = urlparse(tok)
+            host = parsed.netloc or ""
+            if parsed.scheme in ("http", "https") and "." in host and " " not in tok:
+                continue
+        return "지원 정보는 http(s):// 로 시작하는 공식 채용 링크 또는 채용 이메일만 입력해 주세요."
+    return ""
+
+
 def mask_sensitive_text(text):
     """Mask anything that slipped in before this version (display-time safety)."""
     if not text:
@@ -199,6 +314,357 @@ def get_conn():
     conn = sqlite3.connect(DB_PATH, timeout=8.0)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+# ---------------------------------------------------------------------------
+# Public-sector job postings (공공데이터포털 · 재정경제부 공공기관 채용정보)
+# ---------------------------------------------------------------------------
+
+
+def _to_iso_date(value):
+    digits = re.sub(r"\D", "", str(value or ""))
+    if len(digits) != 8:
+        return ""
+    return digits[:4] + "-" + digits[4:6] + "-" + digits[6:8]
+
+
+def _clean_multiline(value, limit=None):
+    text = str(value or "").replace("\r\n", "\n").replace("\r", "\n")
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    if limit and len(text) > limit:
+        text = text[: limit - 1].rstrip() + "…"
+    return text
+
+
+def map_public_region(raw):
+    """Return (sido, sigungu, region_text) normalized for the app's region filters."""
+    original = _clean_multiline(raw)
+    tokens = [t.strip() for t in re.split(r"[,/]", original) if t.strip()]
+    norm = []
+    for token in tokens:
+        token = PUBLIC_REGION_ALIASES.get(token, token)
+        if token and token not in norm:
+            norm.append(token)
+    if not norm:
+        return "", "", original or "지역 미상"
+    if len(norm) >= 8:
+        return "", "", "전국"
+    if len(norm) > 1:
+        return norm[0], "", " / ".join(norm)
+    return norm[0], "", norm[0]
+
+
+def map_public_employment_type(raw):
+    text = str(raw or "")
+    if "인턴" in text:
+        return "인턴"
+    if "정규직" in text and "비정규" not in text and "무기계약" not in text:
+        return "정규직"
+    return "계약직"
+
+
+def map_public_industry(ncs_name):
+    text = str(ncs_name or "")
+    if any(
+        k in text
+        for k in (
+            "보건", "의료", "사회복지", "교육", "문화", "예술", "음식", "숙박",
+            "여행", "경비", "청소", "미용", "영업", "고객",
+        )
+    ):
+        return "서비스·영업"
+    if any(
+        k in text
+        for k in ("경영", "회계", "사무", "정보통신", "연구", "사업관리", "법률", "IT")
+    ):
+        return "사무·IT"
+    if any(
+        k in text
+        for k in (
+            "기계", "전기", "전자", "건설", "환경", "에너지", "안전", "운전",
+            "운송", "화학", "농림", "토목", "시설", "재료",
+        )
+    ):
+        return "생산·물류"
+    return "공기업·기타"
+
+
+def build_public_job_record(item, today_iso=None):
+    """Map one 공공데이터포털 채용정보 item to the jobs table record (no secrets)."""
+    if not isinstance(item, dict):
+        return None
+    source_id = str(item.get("recrutPblntSn") or "").strip()
+    company = _clean_multiline(item.get("instNm"), 60)
+    title = _clean_multiline(item.get("recrutPbancTtl"), 120)
+    if not source_id or not company or not title:
+        return None
+
+    today = today_iso or datetime.now(KST).strftime("%Y-%m-%d")
+    start_iso = _to_iso_date(item.get("pbancBgngYmd"))
+    end_iso = _to_iso_date(item.get("pbancEndYmd"))
+    status = "마감" if (end_iso and end_iso < today) else "채용 중"
+
+    region_raw = _clean_multiline(item.get("workRgnNmLst"))
+    sido, sigungu, region_text = map_public_region(region_raw)
+    hire_raw = _clean_multiline(item.get("hireTypeNmLst"))
+    employment_type = map_public_employment_type(hire_raw)
+    ncs_name = _clean_multiline(item.get("ncsCdNmLst"))
+    industry = map_public_industry(ncs_name)
+    recrut_se = _clean_multiline(item.get("recrutSeNm"))
+    education = _clean_multiline(item.get("acbgCondNmLst"))
+    nope = _clean_multiline(item.get("recrutNope"))
+
+    cond_parts = [f"근무지역: {region_text}"]
+    hire_line = f"고용형태: {hire_raw or '-'}"
+    extra = []
+    if recrut_se:
+        extra.append(f"채용구분: {recrut_se}")
+    if education:
+        extra.append(f"학력: {education}")
+    if nope:
+        extra.append(f"채용인원: {nope}명")
+    if extra:
+        hire_line += " · " + " · ".join(extra)
+    cond_parts.append(hire_line)
+    if ncs_name:
+        cond_parts.append(f"직무분야: {ncs_name}")
+    work_conditions = "\n".join(cond_parts)[:300]
+
+    desc_parts = []
+    if start_iso or end_iso:
+        desc_parts.append(f"공고기간: {start_iso or '?'} ~ {end_iso or '?'}")
+    aply = _clean_multiline(item.get("aplyQlfcCn"))
+    if aply:
+        desc_parts.append("지원자격: " + aply)
+    pref = _clean_multiline(item.get("prefCondCn"))
+    if pref:
+        desc_parts.append("우대조건: " + pref)
+    disq = _clean_multiline(item.get("disqlfcRsn"))
+    if disq:
+        desc_parts.append("결격사유: " + disq)
+    method = _clean_multiline(item.get("scrnprcdrMthdExpln"))
+    if method:
+        desc_parts.append("전형방법: " + method)
+    if not desc_parts:
+        desc_parts.append("상세 내용은 원문 공고를 확인해 주세요.")
+    description = "\n\n".join(desc_parts)
+    if len(description) > 220:
+        description = description[:219].rstrip() + "…"
+        description += "\n(전체 공고 내용은 원문 공고 링크에서 확인)"
+
+    src_url = str(item.get("srcUrl") or "").strip()[:300]
+    if src_url and not re.match(r"^https?://", src_url, re.I):
+        src_url = ""
+
+    return {
+        "company": company,
+        "industry": industry,
+        "sido": sido,
+        "sigungu": sigungu,
+        "region_text": region_text[:60],
+        "title": title,
+        "employment_type": employment_type,
+        "salary_info": "공고문 참고 (공공기관 채용)",
+        "work_conditions": work_conditions,
+        "description": description,
+        "apply_info": src_url,
+        "status": status,
+        "created_at": (start_iso + " 00:00") if start_iso else (today + " 00:00"),
+        "source": PUBLIC_SOURCE,
+        "src_name": PUBLIC_SOURCE_LABEL,
+        "src_url": src_url,
+        "source_id": source_id,
+        "deadline": end_iso,
+    }
+
+
+def fetch_public_jobs_from_api(api_key, limit=PUBLIC_JOB_LIMIT, pages=2, timeout=5.0, today_iso=None):
+    """Fetch active (ongoingYn=Y) postings from data.go.kr and return normalized records.
+
+    Errors carry only an exception type / result code, never the request URL
+    (which contains serviceKey).
+    """
+    if not api_key:
+        raise RuntimeError("missing_api_key")
+    today = today_iso or datetime.now(KST).strftime("%Y-%m-%d")
+    collected = []
+    seen = set()
+    for page in range(1, max(1, pages) + 1):
+        query = urllib.parse.urlencode(
+            {
+                "serviceKey": api_key,
+                "pageNo": page,
+                "numOfRows": 50,
+                "returnType": "json",
+                "ongoingYn": "Y",
+            }
+        )
+        req = urllib.request.Request(
+            PUBLIC_API_URL + "?" + query,
+            headers={"User-Agent": "neohoedal-public-jobs-sync/1.0"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", "replace")
+            data = json.loads(raw)
+        except Exception as exc:
+            raise RuntimeError("public_api_request_failed:" + type(exc).__name__) from None
+        code = str(data.get("resultCode") or "")
+        if code not in ("200", "00", ""):
+            raise RuntimeError("public_api_error:" + code)
+        items = data.get("result") or []
+        if isinstance(items, dict):
+            items = [items]
+        for item in items:
+            sn = str(item.get("recrutPblntSn") or "")
+            if sn and sn not in seen:
+                seen.add(sn)
+                collected.append(item)
+        total = int(data.get("totalCount") or 0)
+        if not items or len(collected) >= total:
+            break
+    collected.sort(key=lambda it: int(it.get("recrutPblntSn") or 0), reverse=True)
+    records = []
+    for item in collected:
+        rec = build_public_job_record(item, today)
+        if rec is None:
+            continue
+        records.append(rec)
+        if len(records) >= limit:
+            break
+    return records
+
+
+def load_public_seed():
+    data = None
+    try:
+        with open(PUBLIC_SEED_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = None
+    if data is None:
+        # The mini-app backend upload carries only .py files, so public_jobs_seed.py
+        # is the same seed data written by sync_public_jobs.py for that runtime.
+        seed_py = os.path.join(BASE_DIR, "public_jobs_seed.py")
+        try:
+            spec = importlib.util.spec_from_file_location("neohoedal_public_jobs_seed", seed_py)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            data = getattr(mod, "SEED_DATA", None)
+        except Exception:
+            data = None
+    if isinstance(data, list):
+        return {"generated_at": "", "jobs": data}
+    if not isinstance(data, dict):
+        return {"generated_at": "", "jobs": []}
+    return {"generated_at": str(data.get("generated_at") or ""), "jobs": data.get("jobs") or []}
+
+
+def _get_meta(conn, key):
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else None
+
+
+def _set_meta(conn, key, value):
+    conn.execute(
+        "INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, str(value)),
+    )
+
+
+def replace_public_jobs(conn, records):
+    """Replace public_data rows (inserted ascending by sn so id DESC = newest first)."""
+    conn.execute("DELETE FROM jobs WHERE source = ?", (PUBLIC_SOURCE,))
+    ordered = sorted(
+        (r for r in records if isinstance(r, dict)),
+        key=lambda r: int(str(r.get("source_id") or 0) or 0),
+    )
+    conn.executemany(
+        """
+        INSERT INTO jobs (
+            company, industry, sido, sigungu, title, employment_type,
+            salary_info, work_conditions, description, apply_info, status,
+            helpful, reports, created_at, author_hash, created_ts,
+            source, src_name, src_url, source_id, deadline, region_text
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 0, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            (
+                str(r.get("company") or "")[:60],
+                str(r.get("industry") or "공기업·기타")[:30],
+                str(r.get("sido") or "")[:20],
+                str(r.get("sigungu") or "")[:20],
+                str(r.get("title") or "")[:120],
+                str(r.get("employment_type") or "계약직")[:20],
+                str(r.get("salary_info") or "공고문 참고 (공공기관 채용)")[:120],
+                str(r.get("work_conditions") or "")[:300],
+                str(r.get("description") or "")[:300],
+                str(r.get("apply_info") or "")[:300],
+                str(r.get("status") or "채용 중")[:10],
+                str(r.get("created_at") or "")[:20],
+                "public_api",
+                PUBLIC_SOURCE,
+                str(r.get("src_name") or PUBLIC_SOURCE_LABEL)[:80],
+                str(r.get("src_url") or "")[:300],
+                str(r.get("source_id") or "")[:30],
+                str(r.get("deadline") or "")[:10],
+                str(r.get("region_text") or "")[:60],
+            )
+            for r in ordered
+        ],
+    )
+
+
+def seed_public_jobs_if_needed(conn):
+    seed = load_public_seed()
+    jobs = seed.get("jobs") or []
+    if not jobs:
+        return
+    gen = str(seed.get("generated_at") or "")
+    count = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM jobs WHERE source = ?", (PUBLIC_SOURCE,)
+    ).fetchone()["cnt"]
+    if count > 0 and _get_meta(conn, "public_seed_generated_at") == gen:
+        return
+    replace_public_jobs(conn, jobs)
+    _set_meta(conn, "public_seed_generated_at", gen)
+
+
+def maybe_refresh_public_jobs():
+    """When DATA_GO_KR_API_KEY is set (e.g. Render), refresh active jobs every 6 hours."""
+    api_key = (os.environ.get("DATA_GO_KR_API_KEY") or "").strip()
+    if not api_key:
+        return False
+    try:
+        init_db()
+    except Exception:
+        return False
+    conn = get_conn()
+    try:
+        last = _get_meta(conn, "public_jobs_synced_at")
+        if last:
+            try:
+                if time.time() - float(last) < PUBLIC_SYNC_TTL_SEC:
+                    return False
+            except ValueError:
+                pass
+    finally:
+        conn.close()
+    try:
+        records = fetch_public_jobs_from_api(api_key, limit=PUBLIC_JOB_LIMIT, pages=1, timeout=4.0)
+    except Exception:
+        return False
+    if not records:
+        return False
+    conn = get_conn()
+    try:
+        replace_public_jobs(conn, records)
+        _set_meta(conn, "public_jobs_synced_at", str(time.time()))
+        conn.commit()
+    finally:
+        conn.close()
+    return True
 
 
 def init_db():
@@ -263,6 +729,57 @@ def init_db():
         conn.execute("CREATE INDEX IF NOT EXISTS idx_comments_company ON comments(company)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_comments_author ON comments(author_hash)")
 
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS jobs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                company TEXT NOT NULL,
+                industry TEXT NOT NULL DEFAULT '',
+                sido TEXT NOT NULL DEFAULT '',
+                sigungu TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL,
+                employment_type TEXT NOT NULL,
+                salary_info TEXT NOT NULL DEFAULT '',
+                work_conditions TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
+                apply_info TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT '채용 중',
+                helpful INTEGER NOT NULL DEFAULT 0,
+                reports INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                author_hash TEXT NOT NULL,
+                created_ts REAL NOT NULL DEFAULT 0,
+                source TEXT NOT NULL DEFAULT 'user',
+                src_name TEXT NOT NULL DEFAULT '',
+                src_url TEXT NOT NULL DEFAULT '',
+                source_id TEXT NOT NULL DEFAULT '',
+                deadline TEXT NOT NULL DEFAULT '',
+                region_text TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
+        job_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(jobs)").fetchall()
+        }
+        job_migrations = [
+            ("source", "TEXT NOT NULL DEFAULT 'user'"),
+            ("src_name", "TEXT NOT NULL DEFAULT ''"),
+            ("src_url", "TEXT NOT NULL DEFAULT ''"),
+            ("source_id", "TEXT NOT NULL DEFAULT ''"),
+            ("deadline", "TEXT NOT NULL DEFAULT ''"),
+            ("region_text", "TEXT NOT NULL DEFAULT ''"),
+        ]
+        for col_name, col_def in job_migrations:
+            if col_name not in job_cols:
+                conn.execute(f"ALTER TABLE jobs ADD COLUMN {col_name} {col_def}")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_author ON jobs(author_hash)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_source ON jobs(source)")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+
         # Backfill seed rows from v1 if they had empty region_sido
         conn.execute(
             "UPDATE reviews SET region_sido='부산', region_sigungu='기장군' WHERE author_hash='seed_1' AND region_sido=''"
@@ -286,6 +803,19 @@ def init_db():
                 """,
                 SEED_REVIEWS,
             )
+        cur = conn.execute("SELECT COUNT(*) AS cnt FROM jobs")
+        if cur.fetchone()["cnt"] == 0:
+            conn.executemany(
+                """
+                INSERT INTO jobs (
+                    company, industry, sido, sigungu, title, employment_type,
+                    salary_info, work_conditions, description, apply_info, status,
+                    helpful, reports, created_at, author_hash, created_ts
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                SEED_JOBS,
+            )
+        seed_public_jobs_if_needed(conn)
         conn.commit()
     finally:
         conn.close()
@@ -362,6 +892,130 @@ def fetch_public_reviews():
         conn.close()
 
 
+def fetch_public_jobs(company="", q="", industry="", sido="", sigungu="", employment_type="", status="", source=""):
+    """Visible job postings with each company's review stats joined in."""
+    init_db()
+    maybe_refresh_public_jobs()
+    conn = get_conn()
+    try:
+        today = datetime.now(KST).strftime("%Y-%m-%d")
+        where = ["j.reports < 3"]
+        params = []
+        if company:
+            where.append("j.company = ?")
+            params.append(company)
+        if industry and industry != "전체":
+            where.append("j.industry = ?")
+            params.append(industry)
+        if sido and sido != "전체":
+            where.append("j.sido = ?")
+            params.append(sido)
+        if sigungu and sigungu != "전체":
+            where.append("j.sigungu = ?")
+            params.append(sigungu)
+        if employment_type and employment_type != "전체":
+            where.append("j.employment_type = ?")
+            params.append(employment_type)
+        if status and status != "전체":
+            where.append("j.status = ?")
+            params.append(status)
+        if source and source != "전체":
+            if source == PUBLIC_SOURCE:
+                where.append("j.source = ?")
+                params.append(PUBLIC_SOURCE)
+            elif source == "user":
+                where.append("j.source != ?")
+                params.append(PUBLIC_SOURCE)
+        if q:
+            like = "%" + q.strip().lower() + "%"
+            where.append(
+                "(LOWER(j.company) LIKE ? OR LOWER(j.title) LIKE ? OR LOWER(j.description) LIKE ?"
+                " OR LOWER(j.work_conditions) LIKE ? OR LOWER(j.salary_info) LIKE ?"
+                " OR LOWER(j.industry) LIKE ? OR LOWER(j.sido) LIKE ? OR LOWER(j.sigungu) LIKE ?"
+                " OR LOWER(j.region_text) LIKE ? OR LOWER(j.src_name) LIKE ?)"
+            )
+            params.extend([like] * 10)
+
+        rows = conn.execute(
+            """
+            SELECT j.id, j.company, j.industry, j.sido, j.sigungu, j.title,
+                   j.employment_type, j.salary_info, j.work_conditions,
+                   j.description, j.apply_info,
+                   CASE WHEN j.status = '마감' OR (j.deadline != '' AND j.deadline < ?)
+                        THEN '마감' ELSE '채용 중' END AS status,
+                   j.helpful, j.reports, j.created_at,
+                   j.source, j.src_name, j.src_url, j.source_id, j.deadline, j.region_text,
+                   COALESCE(s.review_count, 0) AS review_count,
+                   COALESCE(s.avg_rating, 0) AS avg_rating,
+                   COALESCE(s.suggestion_count, 0) AS suggestion_count
+            FROM jobs j
+            LEFT JOIN (
+                SELECT company,
+                       COUNT(*) AS review_count,
+                       ROUND(AVG(rating), 1) AS avg_rating,
+                       SUM(CASE WHEN post_type IN ('내부·관리자 건의', '원청·본청 개선') THEN 1 ELSE 0 END) AS suggestion_count
+                FROM reviews
+                WHERE reports < 3
+                GROUP BY company
+            ) s ON s.company = j.company
+            WHERE """
+            + " AND ".join(where)
+            + " ORDER BY CASE WHEN j.status = '마감' OR (j.deadline != '' AND j.deadline < ?) THEN 1 ELSE 0 END,"
+            + " CASE WHEN j.created_at != '' THEN j.created_at ELSE '0000-00-00 00:00' END DESC, j.id DESC",
+            [today] + params + [today],
+        ).fetchall()
+
+        jobs = []
+        for row in rows:
+            d = dict(row)
+            d["avg_rating"] = round(float(d["avg_rating"] or 0), 1)
+            d["review_count"] = int(d["review_count"] or 0)
+            d["suggestion_count"] = int(d["suggestion_count"] or 0)
+            d["source"] = d.get("source") or "user"
+            for key in ("company", "title", "salary_info", "work_conditions", "description"):
+                d[key] = mask_sensitive_text(d[key])
+            # Official application channel: keep the recruitment email/URL as written.
+            d["apply_info"] = PHONE_RE.sub(
+                "[전화번호 숨김]", RRN_RE.sub("[주민번호 숨김]", d["apply_info"] or "")
+            )
+            # Public postings already carry src_url; avoid sending the same URL twice.
+            if d.get("source") == PUBLIC_SOURCE and d.get("src_url") and d.get("apply_info") == d.get("src_url"):
+                d["apply_info"] = ""
+            jobs.append(d)
+
+        stat_row = conn.execute(
+            "SELECT COUNT(*) AS total, "
+            "COALESCE(SUM(CASE WHEN status = '채용 중' AND (deadline = '' OR deadline >= ?) THEN 1 ELSE 0 END), 0) AS open, "
+            "COALESCE(SUM(CASE WHEN source = ? THEN 1 ELSE 0 END), 0) AS public_jobs, "
+            "COALESCE(SUM(CASE WHEN source != ? THEN 1 ELSE 0 END), 0) AS user_jobs "
+            "FROM jobs WHERE reports < 3",
+            (today, PUBLIC_SOURCE, PUBLIC_SOURCE),
+        ).fetchone()
+        total_jobs = int(stat_row["total"] or 0)
+        open_jobs = int(stat_row["open"] or 0)
+        return {
+            "jobs": jobs,
+            "job_stats": {
+                "total_jobs": total_jobs,
+                "open_jobs": open_jobs,
+                "public_jobs": int(stat_row["public_jobs"] or 0),
+                "user_jobs": int(stat_row["user_jobs"] or 0),
+            },
+        }
+    finally:
+        conn.close()
+
+
+def site_base_url():
+    env = (os.environ.get("SITE_URL") or "").strip().rstrip("/")
+    if env:
+        return env
+    root = (request.url_root or "").rstrip("/")
+    if root.startswith("http://") and "localhost" not in root and "127.0.0.1" not in root:
+        root = "https://" + root[len("http://"):]
+    return root or SITE_FALLBACK_URL
+
+
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
@@ -377,9 +1031,177 @@ def healthz():
     return jsonify({"ok": True})
 
 
+@app.get("/robots.txt")
+def robots_txt():
+    body = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /api/\n"
+        "\n"
+        f"Sitemap: {site_base_url()}/sitemap.xml\n"
+    )
+    return Response(body, mimetype="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml():
+    init_db()
+    conn = get_conn()
+    try:
+        names = set()
+        for table in ("reviews", "jobs"):
+            for row in conn.execute(
+                f"SELECT DISTINCT company FROM {table} WHERE reports < 3 ORDER BY company"
+            ).fetchall():
+                if row["company"]:
+                    names.add(row["company"])
+    finally:
+        conn.close()
+
+    base = site_base_url()
+    today = datetime.now(KST).strftime("%Y-%m-%d")
+    entries = [
+        (base + "/", "1.0", "daily", today),
+        (base + "/?tab=jobs", "0.9", "daily", today),
+    ]
+    for name in sorted(names):
+        entries.append((base + "/?company=" + quote(name), "0.7", "weekly", today))
+
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for loc, priority, freq, lastmod in entries:
+        lines.append(
+            "  <url><loc>"
+            + xml_escape(loc)
+            + "</loc><lastmod>"
+            + lastmod
+            + "</lastmod><changefreq>"
+            + freq
+            + "</changefreq><priority>"
+            + priority
+            + "</priority></url>"
+        )
+    lines.append("</urlset>")
+    return Response("\n".join(lines) + "\n", mimetype="application/xml")
+
+
 @app.get("/api/load")
 def load():
-    return jsonify(fetch_public_reviews())
+    payload = fetch_public_reviews()
+    payload.update(fetch_public_jobs())
+    return jsonify(payload)
+
+
+@app.get("/api/jobs")
+def list_jobs():
+    return jsonify(
+        fetch_public_jobs(
+            company=(request.args.get("company") or "").strip(),
+            q=(request.args.get("q") or request.args.get("keyword") or "").strip(),
+            industry=(request.args.get("industry") or "").strip(),
+            sido=(request.args.get("sido") or "").strip(),
+            sigungu=(request.args.get("sigungu") or "").strip(),
+            employment_type=(request.args.get("employment_type") or "").strip(),
+            status=(request.args.get("status") or "").strip(),
+            source=(request.args.get("source") or "").strip(),
+        )
+    )
+
+
+@app.post("/api/jobs")
+def create_job():
+    init_db()
+    data = request.get_json(silent=True) or {}
+    company = (data.get("company") or "").strip()[:60]
+    industry = (data.get("industry") or "").strip()[:30] or "공기업·기타"
+    sido = (data.get("sido") or "").strip()[:20]
+    sigungu = (data.get("sigungu") or "").strip()[:20]
+    title = (data.get("title") or "").strip()[:80]
+    employment_type = (data.get("employment_type") or "").strip()[:20]
+    salary_info = (data.get("salary_info") or "").strip()[:120] or "급여 협의"
+    work_conditions = (data.get("work_conditions") or "").strip()[:300] or "근무 조건은 공고 설명 참고"
+    description = (data.get("description") or "").strip()[:1000]
+    apply_info = (data.get("apply_info") or "").strip()[:200]
+    status = (data.get("status") or "채용 중").strip()[:10]
+
+    if employment_type not in EMPLOYMENT_TYPES:
+        return jsonify({"error": "고용형태를 선택해 주세요."}), 400
+    if status not in JOB_STATUSES:
+        status = "채용 중"
+
+    if not company or not sido or not sigungu or not title or not description:
+        return jsonify({"error": "회사명, 지역(시/도·시/군/구), 공고 제목, 상세 설명은 꼭 입력해 주세요."}), 400
+
+    issues = moderation_errors([company, title, salary_info, work_conditions, description])
+    if issues:
+        return jsonify({"error": " ".join(issues)}), 400
+
+    apply_issue = validate_apply_info(apply_info)
+    if apply_issue:
+        return jsonify({"error": apply_issue}), 400
+    if apply_info:
+        apply_mod = moderation_errors([apply_info], allow_email=True)
+        if apply_mod:
+            return jsonify({"error": " ".join(apply_mod)}), 400
+
+    now_ts = time.time()
+    author_hash = client_author_hash()
+    created_at = datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+
+    conn = get_conn()
+    try:
+        last = conn.execute(
+            "SELECT created_ts FROM jobs WHERE author_hash = ? ORDER BY id DESC LIMIT 1",
+            (author_hash,),
+        ).fetchone()
+        if last and last["created_ts"] and now_ts - last["created_ts"] < JOB_COOLDOWN_SEC:
+            remain = max(1, int(math.ceil(JOB_COOLDOWN_SEC - (now_ts - last["created_ts"]))))
+            return jsonify({"error": f"공고가 너무 빨리 연속으로 등록되고 있어요. {remain}초 후에 다시 시도해 주세요."}), 429
+
+        dupe = conn.execute(
+            """
+            SELECT id FROM jobs
+            WHERE company = ? AND title = ? AND description = ? AND created_ts > ?
+            LIMIT 1
+            """,
+            (company, title, description, now_ts - DUPLICATE_WINDOW_SEC),
+        ).fetchone()
+        if dupe:
+            return jsonify({"error": "같은 내용의 채용 공고가 이미 등록되어 있어요."}), 409
+
+        conn.execute(
+            """
+            INSERT INTO jobs (
+                company, industry, sido, sigungu, title, employment_type,
+                salary_info, work_conditions, description, apply_info, status,
+                helpful, reports, created_at, author_hash, created_ts
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)
+            """,
+            (
+                company, industry, sido, sigungu, title, employment_type,
+                salary_info, work_conditions, description, apply_info, status,
+                created_at, author_hash, now_ts,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return jsonify(fetch_public_jobs()), 201
+
+
+@app.post("/api/jobs/<int:job_id>/report")
+def report_job(job_id):
+    init_db()
+    conn = get_conn()
+    try:
+        conn.execute(
+            "UPDATE jobs SET reports = reports + 1 WHERE id = ? AND source != ?",
+            (job_id, PUBLIC_SOURCE),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify(fetch_public_jobs())
 
 
 @app.get("/api/reviews")

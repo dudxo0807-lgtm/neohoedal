@@ -9,6 +9,8 @@ services:
     envVars:
       - key: DATA_DIR
         value: /var/data
+      - key: DATA_GO_KR_API_KEY
+        sync: false
     disk:
       name: neohoedal-data
       mountPath: /var/data

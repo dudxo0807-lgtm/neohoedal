@@ -3,10 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="description" content="느그 회사 다닐만 하나(느회달) — 취업·직장 후기부터 내부 관리자 건의, 원청·본청 개선 요청까지 익명으로 남기는 회사 정보 보드" />
-  <meta property="og:title" content="느그 회사 다닐만 하나" />
-  <meta property="og:description" content="취업 정보부터 내부 관리자 참고 의견, 중소기업의 원청·본청 개선 요청까지 솔직하게 남기는 익명 보드" />
-  <title>느그 회사 다닐만 하나</title>
+  <meta name="description" content="느그 회사 다닐만 하나(느회달) — 채용 공고와 현직자·퇴사자의 익명 회사 후기, 내부 관리자 건의, 원청·본청 개선 요청을 한곳에서 보는 회사 정보·취업 보드" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="느그 회사 다닐만 하나 (느회달)" />
+  <meta property="og:locale" content="ko_KR" />
+  <meta property="og:url" content="https://neohoedal.onrender.com/" />
+  <meta property="og:title" content="느그 회사 다닐만 하나 (느회달) — 회사 후기·채용 공고" />
+  <meta property="og:description" content="채용 공고를 보면서 그 회사의 익명 후기·평균 별점·건의·댓글 토론까지 한 번에 확인하세요." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="느그 회사 다닐만 하나 (느회달)" />
+  <meta name="twitter:description" content="채용 공고 + 익명 현직자 후기·건의를 한 번에 보는 회사 정보 보드" />
+  <title>느그 회사 다닐만 하나 (느회달) — 회사 후기·채용 공고</title>
   <style>
     :root {
       --bg: #f6f3ec;
@@ -25,6 +33,8 @@
       --tip-text: #1e40af;
       --hq-bg: #f5f3ff;
       --hq-text: #5b21b6;
+      --pay-bg: #fff7df;
+      --pay-text: #7a4a02;
       --shadow: 0 4px 18px rgba(24, 24, 27, 0.06);
     }
 
@@ -46,6 +56,8 @@
         --tip-text: #93c5fd;
         --hq-bg: rgba(139, 92, 246, 0.16);
         --hq-text: #c4b5fd;
+        --pay-bg: rgba(245, 158, 11, 0.16);
+        --pay-text: #fcd34d;
         --shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
       }
     }
@@ -742,6 +754,223 @@
       text-decoration: underline;
       margin-left: auto;
     }
+
+    /* ---- 상단 탭 (회사 후기 / 채용 공고) ---- */
+    .top-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    .top-tab {
+      flex: 1;
+      min-height: 46px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 11px;
+      font-size: 14.5px;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .top-tab:active { transform: scale(0.98); }
+    .top-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(24, 24, 27, 0.08);
+    }
+
+    /* ---- 채용 공고 ---- */
+    .job-summary {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .job-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin: 0 0 6px;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+    }
+    .tag.status-open {
+      background: var(--pro-bg);
+      color: var(--pro-text);
+      font-weight: 800;
+    }
+    .tag.status-closed {
+      background: var(--con-bg);
+      color: var(--con-text);
+      font-weight: 800;
+    }
+    .job-company-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .company-link-btn {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 800;
+      font-family: inherit;
+      padding: 8px 0;
+      min-height: 44px;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: var(--border);
+      text-underline-offset: 3px;
+    }
+    .company-link-btn:active { transform: scale(0.98); }
+    .company-link-btn::after {
+      content: " →";
+      text-decoration: none;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .review-badge {
+      border: 1px solid transparent;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 8px 12px;
+      min-height: 44px;
+      font-size: 12.5px;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+      text-align: left;
+    }
+    .review-badge:active { transform: scale(0.97); }
+    .review-badge.none {
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .block.pay { background: var(--pay-bg); color: var(--pay-text); }
+    .block.cond { background: var(--surface-2); color: var(--text); }
+    .block.desc { background: var(--tip-bg); color: var(--tip-text); }
+    .block.plain { white-space: pre-wrap; overflow-wrap: break-word; }
+    .job-apply {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .job-apply-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+    .job-apply-value {
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+    .job-apply-hint {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .job-apply-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .apply-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+    .job-empty {
+      grid-column: 1 / -1;
+    }
+    .tag.source {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 800;
+    }
+    .tag.deadline {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 700;
+    }
+    .job-source-note {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.5;
+      overflow-wrap: break-word;
+    }
+
+    /* ---- 회사 화면의 채용 공고 ---- */
+    .cv-jobs {
+      background: var(--surface-2);
+      border-radius: 16px;
+      padding: 12px 13px;
+      margin-bottom: 12px;
+    }
+    .cv-jobs-title {
+      font-size: 14px;
+      font-weight: 800;
+      margin: 0 0 8px;
+    }
+    .cv-jobs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .cv-job-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .cv-job-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      margin: 0;
+      line-height: 1.35;
+    }
+    .cv-job-meta {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .cv-job-cond {
+      font-size: 12.5px;
+      color: var(--text);
+      line-height: 1.5;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+    }
+    .cv-job-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--accent);
+      text-decoration: underline;
+      overflow-wrap: anywhere;
+    }
   </style>
 </head>
 <body>
@@ -772,6 +1001,11 @@
         </div>
       </div>
     </header>
+
+    <nav class="top-tabs" id="top-tabs" role="tablist" aria-label="게시판 선택">
+      <button type="button" class="top-tab active" data-top-tab="reviews" role="tab">🏢 회사 후기</button>
+      <button type="button" class="top-tab" data-top-tab="jobs" role="tab">📋 채용 공고</button>
+    </nav>
 
     <section class="controls" id="filters">
       <div class="search-row">
@@ -809,6 +1043,54 @@
       </div>
     </section>
 
+    <section class="controls" id="job-filters" hidden>
+      <div class="search-row">
+        <input type="search" id="job-search-input" placeholder="회사명, 공고 제목, 급여, 근무조건 검색..." />
+        <select id="job-sort-select" class="sort-select" aria-label="정렬">
+          <option value="latest">최신순</option>
+          <option value="deadline">마감 임박순</option>
+          <option value="reviews">후기 많은 순</option>
+          <option value="rating">평점순</option>
+        </select>
+      </div>
+
+      <div class="region-filter-row">
+        <select id="job-filter-sido" aria-label="시/도 선택">
+          <option value="">전체 지역 (시/도)</option>
+        </select>
+        <select id="job-filter-sigungu" aria-label="시/군/구 선택" disabled>
+          <option value="">전체 시/군/구</option>
+        </select>
+        <button type="button" class="reset-btn" id="job-reset-filter-btn">초기화</button>
+      </div>
+
+      <div class="chips" id="job-type-chips">
+        <button class="chip type-chip active" data-jobtype="전체">전체 고용형태</button>
+        <button class="chip type-chip" data-jobtype="정규직">정규직</button>
+        <button class="chip type-chip" data-jobtype="계약직">계약직</button>
+        <button class="chip type-chip" data-jobtype="교대·야간">교대·야간</button>
+        <button class="chip type-chip" data-jobtype="아르바이트">아르바이트</button>
+        <button class="chip type-chip" data-jobtype="인턴">인턴</button>
+      </div>
+
+      <div class="chips" id="job-industry-chips">
+        <button class="chip active" data-jobindustry="전체">전체 업종</button>
+        <button class="chip" data-jobindustry="생산·물류">생산·물류</button>
+        <button class="chip" data-jobindustry="사무·IT">사무·IT</button>
+        <button class="chip" data-jobindustry="서비스·영업">서비스·영업</button>
+        <button class="chip" data-jobindustry="공기업·기타">공기업·기타</button>
+      </div>
+
+      <div class="chips" id="job-source-chips">
+        <button class="chip active" data-jobsource="전체">전체 출처</button>
+        <button class="chip" data-jobsource="public_data">🏛️ 공공기관</button>
+        <button class="chip" data-jobsource="user">👤 익명 등록</button>
+      </div>
+
+      <div class="job-summary" id="job-summary"></div>
+      <div class="job-source-note">🏛️ 공공기관 채용공고는 공공데이터포털 · 재정경제부 공공기관 채용정보에서 제공하며, 카드의 원문 공고 링크로 연결됩니다.</div>
+    </section>
+
     <section id="company-view" class="company-view" hidden aria-label="회사 모아보기">
       <button type="button" class="back-btn" id="cv-back">← 전체 목록으로</button>
       <div class="cv-head">
@@ -837,6 +1119,11 @@
         </div>
       </div>
 
+      <div id="cv-jobs-block" class="cv-jobs" hidden>
+        <h3 class="cv-jobs-title">📋 진행 중인 채용 공고 <span id="cv-jobs-count"></span></h3>
+        <div id="cv-jobs-list" class="cv-jobs-list"></div>
+      </div>
+
       <div class="cv-tabs" role="tablist" aria-label="회사 모아보기 보기 방식">
         <button type="button" class="cv-tab active" data-tab="posts" role="tab">글 목록</button>
         <button type="button" class="cv-tab" data-tab="talk" role="tab">💬 댓글 토론방</button>
@@ -861,6 +1148,7 @@
     </section>
 
     <main id="review-list" class="grid"></main>
+    <main id="job-list" class="grid" hidden></main>
   </div>
 
   <div class="fab-bar">
@@ -965,6 +1253,99 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="job-modal" role="dialog" aria-modal="true" aria-labelledby="job-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 class="modal-title" id="job-modal-title">채용 공고 등록</h2>
+        <button class="close-btn" id="close-job-btn" aria-label="닫기">✕</button>
+      </div>
+      <div class="safety-note">
+        <strong>회사 공식 채용 정보만 올려 주세요 · 개인 실명·연락처 기재 금지</strong>
+        공고 내용에 전화번호·주민번호·욕설·실명 비방이 들어가면 등록이 차단됩니다. 공식 지원 링크(http/https)와 채용 이메일만 예외로 허용됩니다. 짧은 시간 내 연속·중복 등록도 막힙니다.
+      </div>
+      <form id="job-form">
+        <div class="field">
+          <label for="j-company">회사명 *</label>
+          <input type="text" id="j-company" required maxlength="60" placeholder="예: 한빛물류센터" />
+        </div>
+
+        <div class="field">
+          <label for="j-title">공고 제목 *</label>
+          <input type="text" id="j-title" required maxlength="80" placeholder="예: 야간 물류 상하차 담당자 모집" />
+        </div>
+
+        <div class="field">
+          <label>지역 (시/도·시/군/구까지만 표시) *</label>
+          <div class="two-col">
+            <select id="j-sido" required>
+              <option value="">시/도 선택</option>
+            </select>
+            <select id="j-sigungu" required disabled>
+              <option value="">시/군/구 선택</option>
+            </select>
+          </div>
+          <div class="field-hint">상세 주소 없이 예) 부산 - 기장군 까지만 표시됩니다.</div>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label for="j-industry">업종</label>
+            <select id="j-industry">
+              <option value="생산·물류">생산·물류</option>
+              <option value="사무·IT">사무·IT</option>
+              <option value="서비스·영업">서비스·영업</option>
+              <option value="공기업·기타">공기업·기타</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="j-type">고용형태 *</label>
+            <select id="j-type">
+              <option value="정규직">정규직</option>
+              <option value="계약직">계약직</option>
+              <option value="교대·야간">교대·야간</option>
+              <option value="아르바이트">아르바이트</option>
+              <option value="인턴">인턴</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="j-salary">급여</label>
+          <input type="text" id="j-salary" maxlength="120" placeholder="예: 월 310~340만원 / 연봉 5,500~7,500만원" />
+        </div>
+
+        <div class="field">
+          <label for="j-conditions">근무시간·근무조건</label>
+          <textarea id="j-conditions" rows="2" maxlength="300" placeholder="예: 주 5일 야간조 22:00~07:00, 통근버스 운행, 4대보험"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="j-description">상세 설명 *</label>
+          <textarea id="j-description" rows="4" required maxlength="1000" placeholder="담당 업무, 필요 경력, 우대 조건, 복리후생 등"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="j-apply">지원 링크 또는 채용 이메일</label>
+          <input type="text" id="j-apply" maxlength="200" placeholder="https://... 또는 recruit@company.com" />
+          <div class="field-hint">공개돼도 되는 공식 채용 주소만 적어 주세요. http(s):// 링크 또는 채용 이메일만 저장됩니다.</div>
+        </div>
+
+        <div class="field">
+          <label for="j-status">모집 상태</label>
+          <select id="j-status">
+            <option value="채용 중">채용 중</option>
+            <option value="마감">마감</option>
+          </select>
+        </div>
+
+        <div class="anon-note">
+          🔒 작성자 이름이나 아이디는 남지 않으며 지역도 시/군/구까지만 공개됩니다. 허위·비방 신고 3회 누적 시 자동 숨김 처리됩니다.
+        </div>
+        <button type="submit" class="btn-primary" style="max-width:none;">채용 공고 등록하기</button>
+      </form>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
@@ -1046,14 +1427,14 @@
         return false;
       }
 
-      function moderationErrors(texts) {
+      function moderationErrors(texts, allowEmail) {
         const issues = [];
         let rrn = false, phone = false, email = false, profane = false, name = false;
         texts.forEach((t) => {
           if (!t) return;
           if (MOD_RRN.test(t)) rrn = true;
           if (MOD_PHONE.test(t)) phone = true;
-          if (MOD_EMAIL.test(t)) email = true;
+          if (!allowEmail && MOD_EMAIL.test(t)) email = true;
           if (!profane) {
             const compact = String(t).toLowerCase().replace(PUNCT_RE, "");
             if (PROFANITY_TERMS.some((term) => compact.indexOf(term) !== -1)) profane = true;
@@ -1071,13 +1452,18 @@
       const initial = window.initialData || {
         reviews: [],
         comments: [],
-        stats: { total_reviews: 0, total_companies: 0, total_comments: 0, avg_rating: 0.0 }
+        stats: { total_reviews: 0, total_companies: 0, total_comments: 0, avg_rating: 0.0 },
+        jobs: [],
+        job_stats: { total_jobs: 0, open_jobs: 0 }
       };
 
       let state = {
         reviews: Array.isArray(initial.reviews) ? initial.reviews : [],
         comments: Array.isArray(initial.comments) ? initial.comments : [],
         stats: initial.stats || { total_reviews: 0, total_companies: 0, total_comments: 0, avg_rating: 0.0 },
+        jobs: Array.isArray(initial.jobs) ? initial.jobs : [],
+        jobStats: initial.job_stats || { total_jobs: 0, open_jobs: 0 },
+        activeTab: "reviews",
         postType: "전체",
         category: "전체",
         sido: "",
@@ -1089,13 +1475,23 @@
         companyType: "전체",
         companyTab: "posts",
         companySort: "latest",
+        jobQuery: "",
+        jobIndustry: "전체",
+        jobSido: "",
+        jobSigungu: "",
+        jobType: "전체",
+        jobSource: "전체",
+        jobSort: "latest",
         openComments: new Set(),
         drafts: {},
         roleDrafts: {}
       };
 
       const elList = document.getElementById("review-list");
+      const elJobList = document.getElementById("job-list");
       const elFilters = document.getElementById("filters");
+      const elJobFilters = document.getElementById("job-filters");
+      const elTopTabs = document.getElementById("top-tabs");
       const elCompanyView = document.getElementById("company-view");
       const elDiscussion = document.getElementById("cv-discussion");
       const elCompanies = document.getElementById("stat-companies");
@@ -1110,7 +1506,15 @@
       const elPostType = document.getElementById("f-post-type");
       const elHqField = document.getElementById("hq-field");
       const elModal = document.getElementById("write-modal");
+      const elJobModal = document.getElementById("job-modal");
       const elToast = document.getElementById("toast");
+      const elJobSearch = document.getElementById("job-search-input");
+      const elJobSort = document.getElementById("job-sort-select");
+      const elJobFilterSido = document.getElementById("job-filter-sido");
+      const elJobFilterSigungu = document.getElementById("job-filter-sigungu");
+      const elJobFormSido = document.getElementById("j-sido");
+      const elJobFormSigungu = document.getElementById("j-sigungu");
+      const elFabBtn = document.getElementById("open-write-btn");
 
       function populateSido(selectEl, defaultLabel) {
         selectEl.textContent = "";
@@ -1147,6 +1551,8 @@
 
       populateSido(elFilterSido, "전체 지역 (시/도)");
       populateSido(elFormSido, "시/도 선택");
+      populateSido(elJobFilterSido, "전체 지역 (시/도)");
+      populateSido(elJobFormSido, "시/도 선택");
 
       function showToast(msg) {
         elToast.textContent = msg;
@@ -1159,6 +1565,29 @@
         if (data && Array.isArray(data.reviews)) state.reviews = data.reviews;
         if (data && Array.isArray(data.comments)) state.comments = data.comments;
         if (data && data.stats) state.stats = data.stats;
+        if (data && Array.isArray(data.jobs)) state.jobs = data.jobs;
+        if (data && data.job_stats) state.jobStats = data.job_stats;
+      }
+
+      function jobModerationErrors(p) {
+        const issues = moderationErrors([
+          p.company, p.title, p.salary_info, p.work_conditions, p.description
+        ]);
+        const apply = String(p.apply_info || "").trim();
+        if (apply) {
+          const tokens = apply.split(/[\s,]+/).filter(Boolean);
+          const emailRe = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/;
+          const urlRe = /^https?:\/\/[^\s]+\.[^\s]+$/i;
+          const bad = tokens.some((t) => !emailRe.test(t) && !urlRe.test(t));
+          if (bad) {
+            issues.push("지원 정보는 http(s):// 로 시작하는 공식 채용 링크 또는 채용 이메일만 입력해 주세요.");
+          } else {
+            moderationErrors([apply], true).forEach((msg) => {
+              if (issues.indexOf(msg) === -1) issues.push(msg);
+            });
+          }
+        }
+        return issues;
       }
 
       function commentsFor(reviewId) {
@@ -1464,6 +1893,328 @@
         });
       }
 
+      function jobReviewBadgeText(j) {
+        const n = Number(j.review_count || 0);
+        if (n > 0) {
+          let t = "★ " + Number(j.avg_rating || 0).toFixed(1) + " · 후기 " + n + "건";
+          if (Number(j.suggestion_count || 0) > 0) t += " · 건의 " + j.suggestion_count + "건";
+          return t;
+        }
+        return "아직 후기 없음 · 첫 후기 남기기";
+      }
+
+      function isPublicJob(j) {
+        return (j.source || "user") === "public_data";
+      }
+
+      function buildJobCard(j) {
+        const isPublic = isPublicJob(j);
+        const card = document.createElement("article");
+        card.className = "card job-card";
+        card.dataset.jobId = String(j.id);
+        card.dataset.jobSource = j.source || "user";
+
+        const head = document.createElement("div");
+        head.className = "card-head";
+        const left = document.createElement("div");
+        const h3 = document.createElement("h3");
+        h3.className = "job-title";
+        h3.textContent = j.title || "";
+        const tags = document.createElement("div");
+        tags.className = "meta-tags";
+
+        const statusTag = document.createElement("span");
+        statusTag.className = "tag " + (j.status === "마감" ? "status-closed" : "status-open");
+        statusTag.textContent = j.status || "채용 중";
+        tags.appendChild(statusTag);
+
+        if (isPublic) {
+          const srcTag = document.createElement("span");
+          srcTag.className = "tag source";
+          srcTag.textContent = "🏛️ 공공기관";
+          tags.appendChild(srcTag);
+        }
+
+        const regionLabel = j.region_text || [j.sido, j.sigungu].filter(Boolean).join(" - ");
+        if (regionLabel) {
+          const rSpan = document.createElement("span");
+          rSpan.className = "tag region";
+          rSpan.textContent = "📍 " + regionLabel;
+          tags.appendChild(rSpan);
+        }
+        if (j.deadline) {
+          const dSpan = document.createElement("span");
+          dSpan.className = "tag deadline";
+          dSpan.textContent = "📅 마감 " + j.deadline;
+          tags.appendChild(dSpan);
+        }
+        [j.employment_type, j.industry].forEach((t) => {
+          if (!t) return;
+          const span = document.createElement("span");
+          span.className = "tag";
+          span.textContent = t;
+          tags.appendChild(span);
+        });
+        left.appendChild(h3);
+        left.appendChild(tags);
+        head.appendChild(left);
+        card.appendChild(head);
+
+        const companyRow = document.createElement("div");
+        companyRow.className = "job-company-row";
+        const companyBtn = document.createElement("button");
+        companyBtn.type = "button";
+        companyBtn.className = "company-link-btn";
+        companyBtn.textContent = j.company || "";
+        companyBtn.title = "이 회사의 익명 후기·건의·채용 공고 보기";
+        companyBtn.addEventListener("click", () => openCompany(j.company));
+        const badge = document.createElement("button");
+        badge.type = "button";
+        badge.className = "review-badge" + (Number(j.review_count || 0) > 0 ? "" : " none");
+        badge.textContent = jobReviewBadgeText(j);
+        badge.title = "클릭하면 이 회사의 익명 후기·건의를 모아 봅니다";
+        badge.addEventListener("click", () => openCompany(j.company));
+        companyRow.appendChild(companyBtn);
+        companyRow.appendChild(badge);
+        card.appendChild(companyRow);
+
+        const makeBlock = (cls, labelText, bodyText) => {
+          const box = document.createElement("div");
+          box.className = "block " + cls;
+          const lbl = document.createElement("span");
+          lbl.className = "block-label";
+          lbl.textContent = labelText;
+          const p = document.createElement("span");
+          p.textContent = bodyText || "";
+          box.appendChild(lbl);
+          box.appendChild(p);
+          return box;
+        };
+        card.appendChild(makeBlock("pay", "💰 급여", j.salary_info || "급여 협의"));
+        card.appendChild(makeBlock("cond plain", "🕒 근무시간·조건", j.work_conditions || "공고 설명 참고"));
+        card.appendChild(makeBlock("desc plain", "📄 공고 내용", j.description || ""));
+
+        const apply = document.createElement("div");
+        apply.className = "job-apply";
+        const aLabel = document.createElement("span");
+        aLabel.className = "job-apply-label";
+        aLabel.textContent = isPublic ? "원문 공고 · 지원 방법" : "지원 방법";
+        apply.appendChild(aLabel);
+        const applyText = String(j.apply_info || j.src_url || "").trim();
+        if (applyText) {
+          const val = document.createElement("span");
+          val.className = "job-apply-value";
+          val.textContent = applyText;
+          apply.appendChild(val);
+          const acts = document.createElement("div");
+          acts.className = "job-apply-actions";
+          const tokens = applyText.split(/[\s,]+/).filter(Boolean);
+          const firstUrl = tokens.find((t) => /^https?:\/\//i.test(t));
+          if (firstUrl) {
+            const a = document.createElement("a");
+            a.className = "apply-link";
+            a.href = firstUrl;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            a.textContent = isPublic ? "원문 공고 열기 ↗" : "지원 링크 열기 ↗";
+            acts.appendChild(a);
+          }
+          const hint = document.createElement("span");
+          hint.className = "job-apply-hint";
+          hint.textContent = isPublic
+            ? "공공기관 원문 공고에서 첨부파일과 지원 방법을 확인하세요."
+            : "지원 주소를 길게 눌러 복사할 수 있어요.";
+          if (acts.children.length) apply.appendChild(acts);
+          apply.appendChild(hint);
+        } else {
+          const val = document.createElement("span");
+          val.className = "job-apply-value";
+          val.textContent = isPublic
+            ? "원문 링크가 제공되지 않은 공고예요. 위 공고 내용을 참고해 주세요."
+            : "공고 내용 참고 (별도 지원 주소 없음)";
+          apply.appendChild(val);
+        }
+        card.appendChild(apply);
+
+        const foot = document.createElement("div");
+        foot.className = "card-foot";
+        const dateSpan = document.createElement("span");
+        const actions = document.createElement("div");
+        actions.className = "foot-actions";
+        if (isPublic) {
+          dateSpan.textContent = "출처: " + (j.src_name || "공공데이터포털 · 재정경제부 공공기관 채용정보") +
+            (j.created_at ? " · 공고일 " + String(j.created_at).slice(0, 10) : "");
+          if (j.src_url) {
+            const srcA = document.createElement("a");
+            srcA.className = "cv-job-link";
+            srcA.href = j.src_url;
+            srcA.target = "_blank";
+            srcA.rel = "noopener noreferrer";
+            srcA.textContent = "공공데이터포털 원문 ↗";
+            actions.appendChild(srcA);
+          }
+        } else {
+          dateSpan.textContent = "익명 등록 · " + (j.created_at || "");
+          const repBtn = document.createElement("button");
+          repBtn.className = "btn-mini";
+          repBtn.textContent = "🚨 신고";
+          repBtn.addEventListener("click", async () => {
+            try {
+              const res = await fetch("api/jobs/" + j.id + "/report", { method: "POST" });
+              if (!res.ok) throw new Error("fail");
+              applyPayload(await res.json());
+              render();
+              showToast("공고 신고가 접수되었어요.");
+            } catch {
+              showToast("보기 전용 링크에서는 신고할 수 없어요.");
+            }
+          });
+          actions.appendChild(repBtn);
+        }
+        foot.appendChild(dateSpan);
+        foot.appendChild(actions);
+        card.appendChild(foot);
+        return card;
+      }
+
+      function renderJobs() {
+        const q = state.jobQuery.trim().toLowerCase();
+        let items = state.jobs.filter((j) => {
+          const src = j.source || "user";
+          if (state.jobSource !== "전체" && src !== state.jobSource) return false;
+          if (state.jobIndustry !== "전체" && j.industry !== state.jobIndustry) return false;
+          if (state.jobType !== "전체" && j.employment_type !== state.jobType) return false;
+          if (state.jobSido && j.sido !== state.jobSido) return false;
+          if (state.jobSigungu && j.sigungu !== state.jobSigungu) return false;
+          if (!q) return true;
+          return (
+            (j.company || "").toLowerCase().includes(q) ||
+            (j.title || "").toLowerCase().includes(q) ||
+            (j.description || "").toLowerCase().includes(q) ||
+            (j.work_conditions || "").toLowerCase().includes(q) ||
+            (j.salary_info || "").toLowerCase().includes(q) ||
+            (j.industry || "").toLowerCase().includes(q) ||
+            (j.sido || "").toLowerCase().includes(q) ||
+            (j.sigungu || "").toLowerCase().includes(q) ||
+            (j.region_text || "").toLowerCase().includes(q) ||
+            (j.src_name || "").toLowerCase().includes(q)
+          );
+        });
+
+        const closedRank = (j) => (j.status === "마감" ? 1 : 0);
+        if (state.jobSort === "reviews") {
+          items = items.slice().sort((a, b) => (b.review_count || 0) - (a.review_count || 0) || b.id - a.id);
+        } else if (state.jobSort === "rating") {
+          items = items.slice().sort((a, b) => (Number(b.avg_rating || 0) - Number(a.avg_rating || 0)) || b.id - a.id);
+        } else if (state.jobSort === "deadline") {
+          items = items.slice().sort((a, b) => {
+            const ao = closedRank(a);
+            const bo = closedRank(b);
+            if (ao !== bo) return ao - bo;
+            const ad = a.deadline || "9999-99-99";
+            const bd = b.deadline || "9999-99-99";
+            if (ad !== bd) return ad < bd ? -1 : 1;
+            return b.id - a.id;
+          });
+        } else {
+          items = items.slice().sort((a, b) => {
+            const ao = closedRank(a);
+            const bo = closedRank(b);
+            if (ao !== bo) return ao - bo;
+            const at = a.created_at || "";
+            const bt = b.created_at || "";
+            if (at !== bt) return at < bt ? 1 : -1;
+            return b.id - a.id;
+          });
+        }
+
+        elJobList.textContent = "";
+        const summary = document.getElementById("job-summary");
+        if (summary) {
+          const st = state.jobStats || {};
+          const pubCount = st.public_jobs != null ? Number(st.public_jobs) : state.jobs.filter(isPublicJob).length;
+          const userCount = st.user_jobs != null ? Number(st.user_jobs) : Math.max(0, state.jobs.length - pubCount);
+          summary.textContent = "채용 중 " + Number(st.open_jobs || 0) + "건 · 전체 공고 " +
+            Number(st.total_jobs || 0) + "건 (공공기관 " + pubCount + "건 · 익명 등록 " + userCount + "건)" +
+            (items.length !== state.jobs.length ? " · 조건에 맞는 공고 " + items.length + "건" : "");
+        }
+        if (items.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty job-empty";
+          empty.textContent = state.jobs.length === 0
+            ? "아직 등록된 채용 공고가 없어요. 첫 채용 공고를 올려 보세요!"
+            : "조건에 맞는 채용 공고가 없어요. 필터를 바꾸거나 첫 공고를 올려 보세요!";
+          elJobList.appendChild(empty);
+          return;
+        }
+        items.forEach((j) => elJobList.appendChild(buildJobCard(j)));
+      }
+
+      function renderCompanyJobs(company) {
+        const block = document.getElementById("cv-jobs-block");
+        const list = document.getElementById("cv-jobs-list");
+        if (!block || !list) return;
+        list.textContent = "";
+        const jobs = state.jobs.filter((j) => j.company === company && (j.status || "채용 중") === "채용 중");
+        const countEl = document.getElementById("cv-jobs-count");
+        if (countEl) countEl.textContent = jobs.length ? "(" + jobs.length + "건)" : "";
+        if (jobs.length === 0) {
+          block.hidden = true;
+          return;
+        }
+        block.hidden = false;
+        jobs.forEach((j) => {
+          const item = document.createElement("div");
+          item.className = "cv-job-item";
+          item.dataset.jobId = String(j.id);
+          const title = document.createElement("h4");
+          title.className = "cv-job-title";
+          title.textContent = j.title || "";
+          const meta = document.createElement("div");
+          meta.className = "cv-job-meta";
+          meta.textContent = [j.employment_type, j.industry, [j.sido, j.sigungu].filter(Boolean).join(" ")]
+            .filter(Boolean).join(" · ");
+          const pay = document.createElement("div");
+          pay.className = "cv-job-cond";
+          pay.textContent = "💰 " + (j.salary_info || "급여 협의");
+          const cond = document.createElement("div");
+          cond.className = "cv-job-cond";
+          cond.textContent = "🕒 " + (j.work_conditions || "공고 설명 참고");
+          const desc = document.createElement("div");
+          desc.className = "cv-job-cond";
+          desc.textContent = j.description || "";
+          item.appendChild(title);
+          item.appendChild(meta);
+          if (isPublicJob(j)) {
+            const srcMeta = document.createElement("div");
+            srcMeta.className = "cv-job-meta";
+            srcMeta.textContent = "🏛️ " + (j.src_name || "공공데이터포털 · 재정경제부 공공기관 채용정보") +
+              (j.deadline ? " · 📅 마감 " + j.deadline : "");
+            item.appendChild(srcMeta);
+          }
+          item.appendChild(pay);
+          item.appendChild(cond);
+          item.appendChild(desc);
+          const applyUrl = j.apply_info || j.src_url || "";
+          if (applyUrl) {
+            const ap = document.createElement("div");
+            ap.className = "cv-job-meta";
+            ap.textContent = (isPublicJob(j) ? "원문: " : "지원: ") + applyUrl;
+            item.appendChild(ap);
+          }
+          if (j.src_url && isPublicJob(j)) {
+            const link = document.createElement("a");
+            link.className = "cv-job-link";
+            link.href = j.src_url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "원문 공고 열기 ↗";
+            item.appendChild(link);
+          }
+          list.appendChild(item);
+        });
+      }
+
       function renderCompanyHeader(companyItems) {
         const total = companyItems.length;
         const avg = total
@@ -1484,10 +2235,12 @@
         const commentCount = state.comments.filter((c) => ids.has(c.review_id)).length;
 
         document.getElementById("cv-name").textContent = state.companyView;
+        const openJobs = state.jobs.filter((j) => j.company === state.companyView && (j.status || "채용 중") === "채용 중").length;
         document.getElementById("cv-meta").textContent = [
           regions.join(" / "),
           categories.join(" · "),
-          "댓글 " + commentCount + "개"
+          "댓글 " + commentCount + "개",
+          openJobs > 0 ? "채용 공고 " + openJobs + "건" : ""
         ].filter(Boolean).join("  ·  ");
         document.getElementById("cv-avg").textContent = avg.toFixed(1);
         document.getElementById("cv-total").textContent = String(total);
@@ -1571,6 +2324,7 @@
       function renderCompanyView() {
         const companyItems = state.reviews.filter((r) => r.company === state.companyView);
         renderCompanyHeader(companyItems);
+        renderCompanyJobs(state.companyView);
 
         if (state.companyTab === "talk") {
           elList.hidden = true;
@@ -1593,23 +2347,49 @@
         } else {
           items = items.slice().sort((a, b) => b.id - a.id);
         }
-        renderCards(items, "이 회사에는 아직 이 유형의 글이 없어요.");
+        const emptyText = companyItems.length === 0
+          ? "이 회사에는 아직 익명 후기가 없어요. 첫 후기를 남겨 보세요!"
+          : "이 회사에는 아직 이 유형의 글이 없어요.";
+        renderCards(items, emptyText);
       }
 
       function render() {
         elCompanies.textContent = String(state.stats.total_companies || 0);
         elReviews.textContent = String(state.stats.total_reviews || 0);
         elAvg.textContent = Number(state.stats.avg_rating || 0).toFixed(1);
+        elFabBtn.textContent = state.companyView
+          ? "+ 이 회사 익명 후기 남기기"
+          : (state.activeTab === "jobs" ? "+ 채용 공고 등록하기" : "+ 익명으로 회사 글 남기기");
 
         if (state.companyView) {
           elFilters.hidden = true;
+          elJobFilters.hidden = true;
+          elTopTabs.hidden = true;
           elCompanyView.hidden = false;
+          elList.hidden = true;
+          elJobList.hidden = true;
           renderCompanyView();
           return;
         }
 
-        elFilters.hidden = false;
         elCompanyView.hidden = true;
+        elTopTabs.hidden = false;
+        document.querySelectorAll(".top-tab").forEach((b) => {
+          b.classList.toggle("active", b.dataset.topTab === state.activeTab);
+        });
+
+        if (state.activeTab === "jobs") {
+          elFilters.hidden = true;
+          elJobFilters.hidden = false;
+          elList.hidden = true;
+          elJobList.hidden = false;
+          renderJobs();
+          return;
+        }
+
+        elFilters.hidden = false;
+        elJobFilters.hidden = true;
+        elJobList.hidden = true;
         elList.hidden = false;
 
         const q = state.query.trim().toLowerCase();
@@ -1732,6 +2512,10 @@
       });
 
       document.getElementById("open-write-btn").addEventListener("click", () => {
+        if (state.activeTab === "jobs" && !state.companyView) {
+          elJobModal.classList.add("open");
+          return;
+        }
         const companyInput = document.getElementById("f-company");
         if (state.companyView && !companyInput.value.trim()) {
           companyInput.value = state.companyView;
@@ -1822,19 +2606,195 @@
         }
       });
 
+      document.querySelectorAll(".top-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.dataset.topTab === "jobs" ? "jobs" : "reviews";
+          try { sessionStorage.setItem("neohoedal.tab", state.activeTab); } catch (err) {}
+          render();
+        });
+      });
+
+      elJobFilterSido.addEventListener("change", (e) => {
+        state.jobSido = e.target.value;
+        state.jobSigungu = "";
+        populateSigungu(elJobFilterSigungu, state.jobSido, "전체 시/군/구");
+        render();
+      });
+
+      elJobFilterSigungu.addEventListener("change", (e) => {
+        state.jobSigungu = e.target.value;
+        render();
+      });
+
+      document.getElementById("job-reset-filter-btn").addEventListener("click", () => {
+        state.jobQuery = "";
+        state.jobSido = "";
+        state.jobSigungu = "";
+        state.jobIndustry = "전체";
+        state.jobType = "전체";
+        state.jobSource = "전체";
+        state.jobSort = "latest";
+        elJobSearch.value = "";
+        elJobSort.value = "latest";
+        elJobFilterSido.value = "";
+        populateSigungu(elJobFilterSigungu, "", "전체 시/군/구");
+        document.querySelectorAll("#job-type-chips .chip").forEach((c, idx) => {
+          c.classList.toggle("active", idx === 0);
+        });
+        document.querySelectorAll("#job-industry-chips .chip").forEach((c, idx) => {
+          c.classList.toggle("active", idx === 0);
+        });
+        document.querySelectorAll("#job-source-chips .chip").forEach((c, idx) => {
+          c.classList.toggle("active", idx === 0);
+        });
+        render();
+      });
+
+      document.getElementById("job-type-chips").addEventListener("click", (e) => {
+        const btn = e.target.closest(".chip");
+        if (!btn) return;
+        document.querySelectorAll("#job-type-chips .chip").forEach((c) => c.classList.remove("active"));
+        btn.classList.add("active");
+        state.jobType = btn.dataset.jobtype;
+        render();
+      });
+
+      document.getElementById("job-industry-chips").addEventListener("click", (e) => {
+        const btn = e.target.closest(".chip");
+        if (!btn) return;
+        document.querySelectorAll("#job-industry-chips .chip").forEach((c) => c.classList.remove("active"));
+        btn.classList.add("active");
+        state.jobIndustry = btn.dataset.jobindustry;
+        render();
+      });
+
+      document.getElementById("job-source-chips").addEventListener("click", (e) => {
+        const btn = e.target.closest(".chip");
+        if (!btn) return;
+        document.querySelectorAll("#job-source-chips .chip").forEach((c) => c.classList.remove("active"));
+        btn.classList.add("active");
+        state.jobSource = btn.dataset.jobsource;
+        render();
+      });
+
+      elJobSearch.addEventListener("input", (e) => {
+        state.jobQuery = e.target.value;
+        render();
+      });
+
+      elJobSort.addEventListener("change", (e) => {
+        state.jobSort = e.target.value;
+        render();
+      });
+
+      elJobFormSido.addEventListener("change", (e) => {
+        populateSigungu(elJobFormSigungu, e.target.value, "시/군/구 선택");
+      });
+
+      document.getElementById("close-job-btn").addEventListener("click", () => {
+        elJobModal.classList.remove("open");
+      });
+
+      elJobModal.addEventListener("click", (e) => {
+        if (e.target === elJobModal) elJobModal.classList.remove("open");
+      });
+
+      document.getElementById("job-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn && submitBtn.disabled) return;
+
+        const payload = {
+          company: document.getElementById("j-company").value,
+          title: document.getElementById("j-title").value,
+          sido: elJobFormSido.value,
+          sigungu: elJobFormSigungu.value,
+          industry: document.getElementById("j-industry").value,
+          employment_type: document.getElementById("j-type").value,
+          salary_info: document.getElementById("j-salary").value,
+          work_conditions: document.getElementById("j-conditions").value,
+          description: document.getElementById("j-description").value,
+          apply_info: document.getElementById("j-apply").value,
+          status: document.getElementById("j-status").value
+        };
+
+        if (!payload.company.trim() || !payload.title.trim() || !payload.sido || !payload.sigungu || !payload.description.trim()) {
+          showToast("회사명, 공고 제목, 지역, 상세 설명은 꼭 입력해 주세요.");
+          return;
+        }
+
+        const issues = jobModerationErrors(payload);
+        if (issues.length) {
+          showToast(issues.join(" "));
+          return;
+        }
+
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "등록 중...";
+        }
+        try {
+          const res = await fetch("api/jobs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || "공고 등록에 실패했어요.");
+            return;
+          }
+          applyPayload(data);
+          form.reset();
+          populateSigungu(elJobFormSigungu, "", "시/군/구 선택");
+          elJobModal.classList.remove("open");
+          if (!state.companyView) {
+            state.activeTab = "jobs";
+            try { sessionStorage.setItem("neohoedal.tab", "jobs"); } catch (err) {}
+          }
+          render();
+          showToast("채용 공고가 등록되었어요!");
+        } catch {
+          showToast("보기 전용 링크에서는 등록할 수 없어요.");
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "채용 공고 등록하기";
+          }
+        }
+      });
+
       async function refreshFromServer() {
         try {
           const res = await fetch("api/reviews");
-          if (res.ok) {
-            applyPayload(await res.json());
-            render();
-          }
+          if (res.ok) applyPayload(await res.json());
         } catch {}
+        try {
+          const res = await fetch("api/jobs");
+          if (res.ok) applyPayload(await res.json());
+        } catch {}
+        render();
       }
 
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") refreshFromServer();
       });
+
+      try {
+        const savedTab = sessionStorage.getItem("neohoedal.tab");
+        if (savedTab === "jobs" || savedTab === "reviews") state.activeTab = savedTab;
+      } catch (err) {}
+      let linkParams = null;
+      try {
+        if (window.location && window.location.search) linkParams = new URLSearchParams(window.location.search);
+      } catch (err) {}
+      if (linkParams) {
+        const linkTab = linkParams.get("tab");
+        if (linkTab === "jobs") state.activeTab = "jobs";
+        const linkCompany = linkParams.get("company");
+        if (linkCompany) state.companyView = linkCompany;
+      }
 
       render();
 
